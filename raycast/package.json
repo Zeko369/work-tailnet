@@ -1,0 +1,51 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "work-tailnet",
+  "title": "Work Tailnet",
+  "description": "Choose which macOS network services use the work Tailscale PAC",
+  "icon": "extension-icon.png",
+  "author": "fran",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "manage-network-services",
+      "title": "Manage Work Tailnet Routing",
+      "subtitle": "Tailscale",
+      "description": "Assign or restore the work-tailnet PAC for individual macOS network services",
+      "mode": "view",
+      "keywords": [
+        "tailscale",
+        "tailnet",
+        "pac",
+        "proxy",
+        "vpn",
+        "network"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.24"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^9.39.2",
+    "prettier": "^3.8.1",
+    "react-devtools": "6.1.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint"
+  }
+}

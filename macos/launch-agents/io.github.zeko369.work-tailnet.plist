@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template rendered by macos/setup.sh. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.github.zeko369.work-tailnet</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__TAILSCALE_PREFIX__/bin/tailscaled</string>
+        <string>--tun=userspace-networking</string>
+        <string>--state=__WORK_DIR__/tailscaled.state</string>
+        <string>--socket=__WORK_DIR__/tailscaled.sock</string>
+        <string>--socks5-server=127.0.0.1:1055</string>
+        <string>--outbound-http-proxy-listen=127.0.0.1:1056</string>
+        <string>--port=41642</string>
+    </array>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>10</integer>
+    <key>StandardOutPath</key><string>__WORK_DIR__/tailscaled.log</string>
+    <key>StandardErrorPath</key><string>__WORK_DIR__/tailscaled.log</string>
+</dict>
+</plist>

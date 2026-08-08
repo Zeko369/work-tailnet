@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template rendered by macos/setup.sh. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.github.zeko369.work-tailnet-logrotate</string>
+    <key>ProgramArguments</key>
+    <array><string>__REPO_ROOT__/macos/rotate-log.sh</string></array>
+    <key>EnvironmentVariables</key>
+    <dict><key>TAILSCALE_WORK_LOG</key><string>__WORK_DIR__/tailscaled.log</string></dict>
+    <key>RunAtLoad</key><true/>
+    <key>StartInterval</key><integer>86400</integer>
+    <key>ProcessType</key><string>Background</string>
+    <key>StandardOutPath</key><string>/dev/null</string>
+    <key>StandardErrorPath</key><string>/dev/null</string>
+</dict>
+</plist>

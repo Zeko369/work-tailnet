@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Run one command with HTTP(S) and SOCKS proxy variables for the work tailnet.
+set -euo pipefail
+
+[ "$#" -gt 0 ] || { echo "Usage: tswork-run <command> [arguments...]" >&2; exit 2; }
+
+BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=../macos/lib.sh
+source "$BIN_DIR/../macos/lib.sh"
+SOCKET="${TS_WORK_SOCKET:-$WORK_DIR/tailscaled.sock}"
+[ -S "$SOCKET" ] || { echo "The work Tailscale daemon is not running." >&2; exit 1; }
+
+export ALL_PROXY="socks5h://127.0.0.1:1055"
+export all_proxy="$ALL_PROXY"
+export HTTP_PROXY="http://127.0.0.1:1056"
+export http_proxy="$HTTP_PROXY"
+export HTTPS_PROXY="http://127.0.0.1:1056"
+export https_proxy="$HTTPS_PROXY"
+exec "$@"

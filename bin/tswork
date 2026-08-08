@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Control the second, work-only tailscaled instance.
+set -euo pipefail
+
+BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=../macos/lib.sh
+source "$BIN_DIR/../macos/lib.sh"
+SOCKET="${TS_WORK_SOCKET:-$WORK_DIR/tailscaled.sock}"
+
+if ! command -v brew >/dev/null 2>&1 || ! brew list --formula tailscale >/dev/null 2>&1; then
+  echo "The Homebrew tailscale formula is not installed." >&2
+  exit 1
+fi
+TS="$(brew --prefix tailscale)/bin/tailscale"
+
+[ -S "$SOCKET" ] || {
+  echo "The work Tailscale socket is unavailable: $SOCKET" >&2
+  echo "Run $REPO_ROOT/macos/setup.sh first." >&2
+  exit 1
+}
+exec "$TS" --socket="$SOCKET" "$@"
