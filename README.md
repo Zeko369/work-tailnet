@@ -71,11 +71,26 @@ tswork-pac list
 tswork-pac enable "Wi-Fi"
 tswork-pac restore "Wi-Fi"
 tswork-pac restore-all
+tswork-pac reload          # re-render the PAC and force clients to re-fetch it
 tswork-run curl https://an-internal-host.example
 ```
 
 `tswork-pac` saves each network service's previous automatic-proxy setting before changing it.
 Restore operations put that exact setting back.
+
+## Applying configuration changes
+
+Run `tswork-pac reload` after editing `proxyHosts` or `magicDnsSuffixes`.
+
+Clients cache the PAC script for as long as the system proxy *configuration* is unchanged, so
+re-rendering the served file is invisible to them. Safari and other CFNetwork clients honour the
+`no-store` response and pick up a new destination immediately; Chrome does not, and keeps
+answering `DIRECT` for the new host until the configuration itself changes. `reload` re-renders
+the PAC and then toggles the automatic-proxy state of every service that uses it, which is what
+publishes that change.
+
+Firefox and Zen hold their own cache of an explicitly configured PAC URL. Use Settings > Network
+Settings > Reload, or restart the browser.
 
 ## Raycast v2
 
@@ -96,7 +111,9 @@ remains installed after stopping the development process. See the
 
 ## Other integrations
 
-- Run `macos/configure-firefox.sh` while Firefox is closed for a Firefox-only PAC fallback.
+- Run `macos/configure-firefox.sh [firefox|zen]` while that browser is closed for a Gecko-only PAC
+  fallback. Firefox-based browsers do not reliably follow the macOS system PAC setting, so pointing
+  the profile at the PAC URL directly is the dependable route.
 - Add `macos/ssh-config-snippet.conf` near the top of `~/.ssh/config` and set `TS_WORK=1` only in
   project environments that should use the SOCKS proxy.
 - Kubeconfig supports per-cluster `proxy-url` values. Test ordinary and streaming operations before

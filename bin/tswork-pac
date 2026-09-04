@@ -33,10 +33,15 @@ Usage:
   tswork-pac restore <network-service>...
   tswork-pac disable <network-service>...
   tswork-pac restore-all
+  tswork-pac reload
 
 With no arguments, tswork-pac interactively lists the macOS network services and asks which
 ones should use (or stop using) the work-tailnet PAC. Service names containing spaces must be
 quoted in non-interactive commands.
+
+Run reload after editing the private configuration. Clients such as Chrome cache the PAC for
+as long as the system proxy configuration is unchanged, so a re-rendered PAC alone is invisible
+to them; reload re-renders it and then toggles each enabled service to force a re-fetch.
 EOF
 }
 
@@ -247,6 +252,31 @@ disable_service() {
   echo "Disabled automatic proxy configuration for: $service"
 }
 
+reload_pac() {
+  local service reloaded=false
+
+  ensure_pac_server
+  load_services
+  for service in "${NETWORK_SERVICES[@]}"; do
+    [ "$(proxy_summary "$service")" = "work PAC enabled" ] || continue
+    # Toggling the state is what publishes a system proxy change; clients re-fetch the PAC
+    # only when the configuration itself changes, not when the served file changes.
+    networksetup -setautoproxystate "$service" off
+    sleep 1
+    networksetup -setautoproxyurl "$service" "$PAC_URL"
+    networksetup -setautoproxystate "$service" on
+    echo "Reloaded the work PAC for: $service"
+    reloaded=true
+  done
+
+  if [ "$reloaded" = false ]; then
+    echo "No macOS network service is using the work PAC."
+    return 0
+  fi
+  echo "Gecko browsers configured with an explicit PAC URL (Firefox, Zen) keep their own cache;"
+  echo "use Settings > Network Settings > Reload, or restart the browser."
+}
+
 restore_all() {
   local service
   local services=()
@@ -362,6 +392,7 @@ case "${1:-}" in
     for service in "$@"; do disable_service "$service"; done
     ;;
   restore-all) restore_all ;;
+  reload) reload_pac ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac
