@@ -2,5 +2,6 @@
   "hostname": "",
   "magicDnsSuffixes": [],
   "proxyHosts": [],
-  "sites": []
+  "sites": [],
+  "mcpRoutes": {}
 }
