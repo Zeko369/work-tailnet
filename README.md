@@ -9,14 +9,20 @@ interface and does not replace system DNS or routes. Instead it exposes localhos
 - SOCKS5: `127.0.0.1:1055`
 - HTTP/HTTPS CONNECT: `127.0.0.1:1056`
 - PAC server: `http://127.0.0.1:1057/proxy.pac`
+- Optional per-MCP gateway: `http://127.0.0.1:54239`
 
-Every destination not explicitly listed in the private configuration remains direct.
+The PAC sends only configured work destinations through the work tailnet. The MCP gateway is
+opted into separately for each MCP by using its local URL. Neither installation nor gateway startup
+changes application proxy variables. `tswork-run` explicitly opts one command into the raw proxies.
 
 ## Repository layout
 
 ```text
 bin/                     CLI commands
 macos/                   daemon, PAC, launch-agent, Firefox, and SSH tooling
+cmd/tswork-mcp/           per-MCP gateway executable (Go standard library)
+internal/gateway/        named routes, HTTPS forwarding, and transport tests
+tests/                   private route configuration tests
 raycast/                 local Raycast v2 extension
 config.example.json      safe private-config template
 install.sh               stable CLI and config links
@@ -73,6 +79,9 @@ tswork-pac restore "Wi-Fi"
 tswork-pac restore-all
 tswork-pac reload          # re-render the PAC and force clients to re-fetch it
 tswork-run curl https://an-internal-host.example
+tswork-mcp install        # build/install the optional MCP gateway (Go 1.25+)
+tswork-mcp add dashboard https://internal.example.com/mcp
+tswork-mcp list
 ```
 
 `tswork-pac` saves each network service's previous automatic-proxy setting before changing it.
@@ -91,6 +100,127 @@ publishes that change.
 
 Firefox and Zen hold their own cache of an explicitly configured PAC URL. Use Settings > Network
 Settings > Reload, or restart the browser.
+
+## Per-MCP gateway for Codex, Claude, and other local clients
+
+Use a gateway URL **only for the MCP you want routed through the work tailnet**. No wrapper,
+`HTTP_PROXY`, `HTTPS_PROXY`, launchd environment changes, or Claude-wide network settings are needed.
+Model traffic, other MCPs, and other apps keep their normal networking.
+
+```text
+MCP configured as http://127.0.0.1:54239/mcp-proxy/dashboard
+          --> local MCP gateway --> work Tailscale proxy --> HTTPS MCP endpoint
+
+Every MCP with its original URL, model APIs, other applications --> unchanged
+```
+
+### Install and add a route
+
+Install Go 1.25+ for the one-time build. The binary has no third-party dependencies and runs without
+Go. The work Tailscale daemon must already be configured.
+
+```sh
+./install.sh
+tswork-mcp install
+tswork-mcp add dashboard https://internal.example.com/mcp
+# http://127.0.0.1:54239/mcp-proxy/dashboard
+```
+
+With mise, use an installed Go version, e.g. `mise exec go@1.25.3 -- tswork-mcp install`.
+`install` starts a user LaunchAgent and restarts it at login. It leaves Tailscale, browser PAC,
+application settings, and the login-session environment alone.
+
+`add` saves a named mapping under `mcpRoutes` in your existing private configuration:
+
+```json
+{
+  "mcpRoutes": {
+    "dashboard": "https://internal.example.com/mcp",
+    "another-service": "https://another.example.com/api/mcp"
+  }
+}
+```
+
+The command preserves other config fields and symlinks. Names are unique: remove an existing name
+before assigning a different target. Routes reload on every new request; existing streams continue
+on their original upstream. `mcpRoutes` is independent of browser `proxyHosts`/`magicDnsSuffixes`.
+Every configured gateway route uses the work Tailscale proxy; there is no direct fallback.
+
+### What to put in the client
+
+Use the printed local URL as that server's **HTTP/Streamable HTTP MCP URL**. Keep its existing
+bearer token or other static authentication headers in the client. Do not put tokens in route names
+or URLs.
+
+Codex (`~/.codex/config.toml`, or the MCP settings UI of the tool running it):
+
+```toml
+[mcp_servers.dashboard]
+url = "http://127.0.0.1:54239/mcp-proxy/dashboard"
+# Keep the server's existing bearer_token_env_var or http_headers configuration.
+```
+
+Claude Code:
+
+```sh
+claude mcp add --scope user --transport http dashboard \
+  http://127.0.0.1:54239/mcp-proxy/dashboard
+```
+
+For an existing entry, edit its URL and retain its authentication. A CLI-created entry can also
+be project scoped; change the entry actually used by that project. Reconnect/restart the MCP client
+after changing its URL. You do not need to restart its terminal server or IDE to inherit anything.
+
+### Transport and authentication scope
+
+The MVP supports **Streamable HTTP**: POST requests, JSON responses, streamed SSE responses, GET
+streams, DELETE, session IDs, protocol headers, event resumption, and cancellation. It keeps the
+upstream endpoint path/query and forwards origin authentication without storing it. Unlike an
+opaque CONNECT tunnel, this gateway handles the HTTP request locally and makes a separate,
+certificate-verified HTTPS request to the upstream through Tailscale. It installs no CA.
+
+**Automatic OAuth is not bridged by this MVP.** Changing the MCP URL changes the resource identity;
+OAuth discovery, registration, resource/audience validation, and callbacks need explicit gateway
+support. Use a server-supported bearer/API-key configuration for now. Existing OAuth logins are
+not automatically portable to the local URL. Legacy HTTP+SSE transports that announce a different
+message endpoint are also outside this MVP. The gateway passes 401 challenges through; it does not
+pretend to be an OAuth issuer. See the [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization).
+
+Only HTTPS upstreams are accepted. Unknown aliases, arbitrary target URLs, and forward-proxy
+CONNECT requests are rejected. Requests must use the local Host; cross-origin browser requests
+are rejected. The listener binds only `127.0.0.1`, so prefer that literal over `localhost` (which may
+resolve to IPv6). Upstream redirects are rejected: configure the canonical endpoint instead.
+There are no request logs. The gateway cannot serve clients running on another machine or in the
+cloud, because their loopback address refers to their own environment.
+
+### Manage and remove
+
+```sh
+tswork-mcp list              # local URLs only
+tswork-mcp status
+tswork-mcp check
+tswork-mcp remove dashboard
+tswork-mcp stop              # affects only MCPs using gateway URLs
+```
+
+`macos/uninstall.sh` also stops/removes the MCP LaunchAgent. Runtime state and the binary remain
+until `--purge`; the private configuration is preserved.
+
+If upgrading from the earlier experimental app-wide selector: restore its saved launchd/Claude
+settings before removing it. Already-running processes keep inherited proxy variables until they
+are restarted. The per-MCP gateway does not set or clear environment variables at startup.
+
+### Development checks
+
+```sh
+go test -race ./...
+go vet ./...
+/usr/bin/python3 -m unittest discover -s tests -v
+```
+
+Tests use local HTTPS fixtures behind a fake work CONNECT proxy. They exercise TLS verification,
+MCP methods/authentication/session headers, separate named endpoints, SSE/resumption/cancellation,
+host/origin checks, redirects, live route edits, failed upstreams, and private-config preservation.
 
 ## Raycast v2
 

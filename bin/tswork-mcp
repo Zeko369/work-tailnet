@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Manage named MCP routes, without changing application proxy settings.
+set -euo pipefail
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+while [ -L "$SCRIPT_PATH" ]; do
+  SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd -P)"
+  LINK_TARGET="$(readlink "$SCRIPT_PATH")"
+  case "$LINK_TARGET" in
+    /*) SCRIPT_PATH="$LINK_TARGET" ;;
+    *) SCRIPT_PATH="$SCRIPT_DIR/$LINK_TARGET" ;;
+  esac
+done
+BIN_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd -P)"
+source "$BIN_DIR/../macos/lib.sh"
+BINARY="$WORK_DIR/mcp-gateway"
+
+usage() {
+  cat <<'EOF'
+Usage: tswork-mcp <command>
+  install                Build and install the loopback MCP gateway (Go 1.25+)
+  add <name> <https-url>  Save a named endpoint and print its local MCP URL
+  remove <name>          Remove a named endpoint
+  list                   List local URLs to paste into MCP client settings
+  status                 Check the local gateway
+  check                  Validate private MCP routes
+  stop                   Stop and remove the gateway LaunchAgent
+  run                    Run the installed gateway in the foreground
+
+Only MCPs configured with these local URLs use the gateway. No HTTP_PROXY,
+launchd environment, Claude settings, or system proxy settings are changed.
+EOF
+}
+require_binary() {
+  [ -x "$BINARY" ] || { echo "Run tswork-mcp install first." >&2; exit 1; }
+}
+
+case "${1:-status}" in
+  install) exec "$MACOS_DIR/setup-mcp.sh" ;;
+  add|remove)
+    action=$1; shift
+    exec /usr/bin/python3 "$MACOS_DIR/mcp-routes.py" --config "$WORK_TAILNET_CONFIG" "$action" "$@"
+    ;;
+  list|check)
+    require_binary
+    exec "$BINARY" --config "$WORK_TAILNET_CONFIG" "--$1"
+    ;;
+  status)
+    /usr/bin/curl --noproxy '*' --silent --show-error --fail --max-time 2 "$MCP_GATEWAY_URL/healthz"
+    ;;
+  stop)
+    launchctl bootout "gui/$(id -u)/$MCP_LABEL" 2>/dev/null || true
+    rm -f "$HOME/Library/LaunchAgents/$MCP_LABEL.plist"
+    echo "MCP gateway stopped. Only MCPs using its local URLs are affected."
+    ;;
+  run) require_binary; exec "$BINARY" --config "$WORK_TAILNET_CONFIG" ;;
+  help|-h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

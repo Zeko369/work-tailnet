@@ -12,7 +12,7 @@ usage() {
   cat <<'EOF'
 Usage: ./install.sh [--config-source /path/to/private-config.json]
 
-Installs tswork, tswork-pac, and tswork-run under ~/.local/bin. With a config
+Installs tswork, tswork-pac, tswork-run, and tswork-mcp under ~/.local/bin. With a config
 source, ~/.config/work-tailnet/config.json becomes a symlink to that private
 file. Without one, a safe empty config is created if no config exists yet.
 EOF
@@ -62,7 +62,7 @@ link_file() {
 mkdir -p "$BIN_DIR" "$CONFIG_DIR"
 chmod 700 "$CONFIG_DIR"
 
-for command_name in tswork tswork-pac tswork-run; do
+for command_name in tswork tswork-pac tswork-run tswork-mcp; do
   link_file "$REPO_ROOT/bin/$command_name" "$BIN_DIR/$command_name"
 done
 

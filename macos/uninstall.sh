@@ -19,7 +19,7 @@ if [ -f "$WORK_DIR/macos-proxy-backup.tsv" ]; then
   "$REPO_ROOT/bin/tswork-pac" restore-all
 fi
 
-for label in "$DAEMON_LABEL" "$ROTATE_LABEL" "$PAC_LABEL"; do
+for label in "$DAEMON_LABEL" "$ROTATE_LABEL" "$PAC_LABEL" "$MCP_LABEL"; do
   launchctl bootout "gui/$UID_VALUE/$label" 2>/dev/null || true
   rm -f "$LAUNCH_AGENTS/$label.plist"
 done
